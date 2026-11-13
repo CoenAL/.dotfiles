@@ -1,110 +1,133 @@
+
 " -----------------------------------------------------------------------------
-
+"
 "                            -----------------------
-"                                   - VIMRC -      
-"                                       ~          
-"                              CoenAL; 03-Jul-2024 
+"                                   - VIMRC -
+"                                       ~
+"                              CoenAL; 13-Nov-2026
 "                            -----------------------
+"
 
+
+" ---- GENERAL SETTINGS -------------------------------------------------------
 
 nnoremap <SPACE> <Nop>
-let mapleader=" "
-set undodir=~\.vim\undodir
+let mapleader = " "
+
+" Undo directory (cross-platform)
+if has('nvim')
+    let s:undo_dir = stdpath('state') . '/undo'
+else
+    let s:undo_dir = expand('~/.vim/undodir')
+endif
+
+call mkdir(s:undo_dir, 'p')
+let &undodir = s:undo_dir
 set undofile
-set number relativenumber
-set is hls
-set termguicolors
-set swapfile!
-set nobackup nowritebackup
+
+" Interface
+set number
+set relativenumber
 set scrolloff=8
+set colorcolumn=80
+set incsearch
+set hlsearch
+
+if has('termguicolors')
+    set termguicolors
+endif
+
+" Files
+set noswapfile
+set nobackup
+set nowritebackup
+
+" Indentation
 set tabstop=4
 set softtabstop=4
 set shiftwidth=4
 set expandtab
 set smartindent
-set wrap!
+set nowrap
+
+" Splits
 set splitright
 set splitbelow
-set colorcolumn=80
 
-" ---- HIGHLIGHTS -------------------------------------------------------------
-highlight colorcolumn cterm=NONE guifg=white guibg=#600000
-highlight CursorColumn cterm=NONE guibg=#003050
+
+" ---- COLORS -----------------------------------------------------------------
+
+colorscheme catppuccin_mocha
+
+highlight ColorColumn cterm=NONE guifg=white guibg=#600000
 highlight CursorLine cterm=NONE guifg=white guibg=#003050 gui=bold
 highlight IncSearch cterm=NONE guifg=White guibg=#875fd7 gui=bold
 highlight Normal cterm=NONE guibg=#001a33
 highlight LineNr cterm=NONE guifg=#808080
 highlight CursorLineNr cterm=NONE guifg=Grey
 
-colorscheme catppuccin_mocha
 
 " ---- REMAPS -----------------------------------------------------------------
-" ---- Toggle Vexplore (vertical Netrw)
-map <silent> <leader>- :call ToggleVExplorer()<CR>
 
-" ---- Save and source file
+" Save and source file
 nnoremap <leader><leader>x <cmd>w<CR><cmd>%so<CR>
 
-" ---- Split navigation
+" Split navigation
 nnoremap <C-h> <C-w><C-h>
 nnoremap <C-j> <C-w><C-j>
 nnoremap <C-k> <C-w><C-k>
 nnoremap <C-l> <C-w><C-l>
 
-" ---- select open buffer -----------------------------------------------------
+" Select open buffer
 nnoremap <leader>b :ls<CR>:b<space>
 
-" ---- Search settings
+" Search settings
 nnoremap n nzzzv
 nnoremap N Nzzzv
 nnoremap <silent> <Esc> <Cmd>nohlsearch<CR>
 
-" ---- Move lines around
+" Move lines around
 vnoremap <A-j> :m '>+1<CR>gv=gv
 vnoremap <A-k> :m '<-2<CR>gv=gv
 
-" ---- Yank and Put bindings
+" Yank and Put bindings
 xnoremap <leader>p "_dP
 nnoremap <leader>y "+y
 vnoremap <leader>y "+y
 nnoremap <leader>Y "+Y
 
-" ---- Find and replace current word
+" Find and replace current word
 nnoremap <leader>s :%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>
 
+
 " ----- AUTOCOMMANDS ----------------------------------------------------------
-" ---- Highlight yanked text
+
+" Highlight yanked text
 augroup highlightYankedText
     autocmd!
     autocmd TextYankPost * call FlashYankedText()
 augroup END
 
-" ---- Cursor decoration
+" Cursor decoration
 augroup CursorDecoration
     autocmd!
-    autocmd WinEnter * set cursorcolumn
-    autocmd BufWinEnter * set cursorcolumn
-    autocmd WinLeave * set cursorcolumn!
-    autocmd WinEnter * set cursorline
-    autocmd BufWinEnter * set cursorline
-    autocmd WinLeave * set cursorline!
-    autocmd InsertEnter * highlight Cursorline guibg=#008080
-    autocmd InsertEnter * highlight Cursorcolumn guibg=#005050
-    autocmd InsertLeave * highlight Cursorline guibg=#003050
-    autocmd InsertLeave * highlight Cursorcolumn guibg=#003050
-    autocmd InsertLeave * highlight Cursor guibg=Black
+    autocmd WinEnter,BufWinEnter * setlocal cursorline
+    autocmd WinLeave,InsertEnter * setlocal nocursorline
+    autocmd InsertLeave * setlocal cursorline
     autocmd InsertLeave * highlight Cursor guibg=Black
 augroup END
 
+
 " ---- FUNCTIONS --------------------------------------------------------------
-" ---- functions for highlight yanked text autocommand
+
+" Highlight yanked text
 function! FlashYankedText()
-    if (!exists('g:yankedTextMatches'))
+    if !exists('g:yankedTextMatches')
         let g:yankedTextMatches = []
     endif
 
     let matchId = matchadd('IncSearch', ".\\%>'\\[\\_.*\\%<']..")
-    let windowId = winnr()
+    let windowId = win_getid()
 
     call add(g:yankedTextMatches, [windowId, matchId])
     call timer_start(200, 'DeleteTemporaryMatch')
@@ -116,34 +139,55 @@ function! DeleteTemporaryMatch(timerId)
         let windowID = match[0]
         let matchID = match[1]
 
-        try
-            call matchdelete(matchID, windowID)
-        endtry
+        if win_id2win(windowID) != 0
+            try
+                call matchdelete(matchID, windowID)
+            catch
+            endtry
+        endif
     endwhile
 endfunction
 
-" ---- function to toggle vertical netrw as side bar
+
+" ---- NETRW ------------------------------------------------------------------
+
 let g:netrw_liststyle = 3
-let g:netrw_winsize = - 28
-let g:netrw_altv = 1
-function! ToggleVExplorer()
-  if exists("t:expl_buf_num")
-      let expl_win_num = bufwinnr(t:expl_buf_num)
-      if expl_win_num != -1
-          let cur_win_id = win_getid()
-          exec expl_win_num . 'windo close'
-          let prev_win_num = win_id2win(cur_win_id)
-          if prev_win_num != 0
-              exec prev_win_num . 'wincmd w'
-          endif
-      endif
-      unlet t:expl_buf_num
-  else
-      exec '1wincmd w'
-      Vexplore
-      let t:expl_buf_num = bufnr("%")
-  endif
+let g:netrw_winsize = -28
+let g:netrw_banner = 0
+
+" Reuse current window when opening files
+let g:netrw_browse_split = 0
+
+" Direct file opening to the leftmost window
+let g:netrw_chgwin = 1
+
+function! ToggleNetrw()
+    for w in getwininfo()
+        if getbufvar(winbufnr(w.winid), '&filetype') ==# 'netrw'
+            call win_execute(w.winid, 'close')
+            return
+        endif
+    endfor
+
+    Lexplore!
 endfunction
 
-" -------------------------------- EOF ----------------------------------------
+function! FocusNetrw()
+    for w in getwininfo()
+        if getbufvar(winbufnr(w.winid), '&filetype') ==# 'netrw'
+            call win_gotoid(w.winid)
+            return
+        endif
+    endfor
 
+    Lexplore!
+endfunction
+
+" Toggle sidebar
+nnoremap <silent> <leader>- :call ToggleNetrw()<CR>
+
+" Focus sidebar
+nnoremap <silent> - :call FocusNetrw()<CR>
+
+" -------------------------------- EOF ----------------------------------------
+"
